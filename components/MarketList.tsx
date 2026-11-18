@@ -21,6 +21,13 @@ import {
   type MarketNews,
 } from '@/lib/api';
 import {
+  MARKET_TABS,
+  marketTabForItem,
+  marketTabInfo,
+  marketTabLabel,
+  type MarketTabKey,
+} from '@/lib/market-tabs';
+import {
   getTrackedProjects,
   itemFromSnapshot,
   loadTrackedProjects,
@@ -57,7 +64,7 @@ function MarketCard({
     <View style={styles.card}>
       <View style={styles.cardTop}>
         <Text style={styles.badge}>
-          {MARKET_CATEGORY_LABELS[item.category]} · {MARKET_TYPE_LABELS[item.type]}
+          {marketTabLabel(item)} · {MARKET_TYPE_LABELS[item.type]}
         </Text>
         <Text style={styles.date}>{formatEventDate(item.eventDate)}</Text>
       </View>
@@ -119,19 +126,14 @@ function MarketCard({
   );
 }
 
-type Filter = 'all' | 'digital' | 'physical';
-
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'digital', label: 'Digital' },
-  { key: 'physical', label: 'Physical' },
-];
-
-function sideOf(item: MarketNews): 'digital' | 'physical' | 'both' {
-  if (item.category === 'digital') return 'digital';
-  if (item.category === 'overall') return 'both';
-  return 'physical';
-}
+const EMPTY_MESSAGES: Record<MarketTabKey, string> = {
+  all: 'No market updates yet.',
+  tcg: 'No TCG updates yet. Verified Pokemon sales and index numbers post here every morning.',
+  sports:
+    'No sports card updates yet. Verified auction sales post here every morning.',
+  comics: 'No comics updates yet. Auction results post here every morning.',
+  nfts: 'No NFT updates yet. The last 24 hours for tracked projects post here every morning.',
+};
 
 type Section = 'news' | 'tracking';
 
@@ -146,11 +148,13 @@ interface TrackingDisplay {
 }
 
 // Market news list with the web app's full feature set: search, the
-// All / Digital / Physical filter, Track buttons on digital cards, and a
-// Tracking section. Shared by the Market tab and the Duo two-pane layout;
-// in compact mode (Duo pane) the heading and the News / Tracking section
+// category tabs (All / TCG / Sports Cards / Comics / NFTs, see
+// lib/market-tabs.ts), Track buttons on every card, and a Tracking
+// section. Shared by the Market tab and the Duo two-pane layout; in
+// compact mode (Duo pane) the heading and the News / Tracking section
 // pills are skipped, since the pane already has its own Market / Drops
-// toggle and the full Tracking view lives in the Market tab.
+// toggle and the full Tracking view lives in the Market tab. The tab
+// about card starts closed in compact mode to keep the pane scannable.
 export default function MarketList({ compact = false }: { compact?: boolean }) {
   const { colors } = useTheme();
   const [items, setItems] = useState<MarketNews[]>([]);
@@ -160,7 +164,8 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
   const [section, setSection] = useState<Section>('news');
   const [query, setQuery] = useState('');
   const [trackQuery, setTrackQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [tab, setTab] = useState<MarketTabKey>('all');
+  const [aboutOpen, setAboutOpen] = useState(!compact);
   const [tracked, setTracked] = useState<TrackedProject[]>(() =>
     getTrackedProjects(),
   );
@@ -195,18 +200,32 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
     [tracked],
   );
 
+  // Web parity: Track is offered on every market card, so the staples in
+  // each category tab can be tracked, not only digital projects.
   const trackControlFor = useCallback(
-    (item: MarketNews): TrackControl | undefined =>
-      item.category === 'digital'
-        ? {
-            tracking: keyIsTracked(projectKeyFromHeadline(item.headline)),
-            onToggle: () => {
-              void toggleTrackedProject(item);
-            },
-          }
-        : undefined,
+    (item: MarketNews): TrackControl => ({
+      tracking: keyIsTracked(projectKeyFromHeadline(item.headline)),
+      onToggle: () => {
+        void toggleTrackedProject(item);
+      },
+    }),
     [keyIsTracked],
   );
+
+  const tabCounts = useMemo(() => {
+    const counts = new Map<MarketTabKey, number>();
+    counts.set('all', items.length);
+    for (const t of MARKET_TABS) {
+      if (t.key !== 'all') counts.set(t.key, 0);
+    }
+    for (const item of items) {
+      const itemTab = marketTabForItem(item);
+      if (itemTab !== 'overall') {
+        counts.set(itemTab, (counts.get(itemTab) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [items]);
 
   const q = query.trim().toLowerCase();
   const visibleNews = useMemo(
@@ -217,6 +236,7 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
             item.headline,
             item.summary,
             MARKET_CATEGORY_LABELS[item.category],
+            marketTabLabel(item),
             MARKET_TYPE_LABELS[item.type],
             item.signal ?? '',
           ]
@@ -224,11 +244,10 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
             .toLowerCase();
           if (!haystack.includes(q)) return false;
         }
-        if (filter === 'all') return true;
-        const side = sideOf(item);
-        return side === 'both' || side === filter;
+        if (tab === 'all') return true;
+        return marketTabForItem(item) === tab;
       }),
-    [items, q, filter],
+    [items, q, tab],
   );
 
   // Tracking display, web parity: each snapshot is refreshed by the newest
@@ -286,6 +305,7 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
   }
 
   const showTracking = !compact && section === 'tracking';
+  const info = marketTabInfo(tab);
 
   const header = (
     <View style={compact ? undefined : styles.header}>
@@ -355,29 +375,62 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
             autoCorrect={false}
             clearButtonMode="while-editing"
           />
-          <View style={styles.pills}>
-            {FILTERS.map((f) => (
+          <View style={[styles.pills, styles.tabPills]}>
+            {MARKET_TABS.map((t) => (
               <Pressable
-                key={f.key}
-                onPress={() => setFilter(f.key)}
+                key={t.key}
+                onPress={() => setTab(t.key)}
                 style={[
                   styles.pill,
-                  filter === f.key ? styles.pillActive : styles.pillInactive,
+                  tab === t.key ? styles.pillActive : styles.pillInactive,
                 ]}
                 accessibilityRole="button"
-                accessibilityState={{ selected: filter === f.key }}
+                accessibilityState={{ selected: tab === t.key }}
+                accessibilityLabel={`${t.label} tab`}
               >
                 <Text
                   style={
-                    filter === f.key
+                    tab === t.key
                       ? styles.pillTextActive
                       : styles.pillTextInactive
                   }
                 >
-                  {f.label}
+                  {t.label}
+                  {'  '}
+                  <Text
+                    style={
+                      tab === t.key
+                        ? styles.pillCountActive
+                        : styles.pillCountInactive
+                    }
+                  >
+                    {tabCounts.get(t.key) ?? 0}
+                  </Text>
                 </Text>
               </Pressable>
             ))}
+          </View>
+          <View style={styles.aboutCard}>
+            <View style={styles.aboutTop}>
+              <View style={styles.aboutHeading}>
+                <Text style={styles.aboutTitle}>{info.label}</Text>
+                <Text style={styles.aboutSubtitle}>{info.subtitle}</Text>
+              </View>
+              <Pressable
+                onPress={() => setAboutOpen((v) => !v)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: aboutOpen }}
+                style={styles.aboutToggle}
+              >
+                <Text style={styles.aboutToggleText}>
+                  {aboutOpen ? 'Hide' : 'About'}
+                </Text>
+              </Pressable>
+            </View>
+            {aboutOpen && (
+              <Text style={styles.aboutText}>{info.description}</Text>
+            )}
           </View>
         </>
       )}
@@ -463,13 +516,7 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
             </View>
           ) : (
             <Text style={[styles.emptyText, { color: colors.ink }]}>
-              {q
-                ? `No results for "${query.trim()}".`
-                : filter === 'digital'
-                  ? 'No digital market updates yet.'
-                  : filter === 'physical'
-                    ? 'No physical market updates yet.'
-                    : 'No market updates yet.'}
+              {q ? `No results for "${query.trim()}".` : EMPTY_MESSAGES[tab]}
             </Text>
           )
         ) : undefined
@@ -543,6 +590,63 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.7)',
     fontSize: 14,
     fontWeight: '600',
+  },
+  tabPills: {
+    flexWrap: 'wrap',
+  },
+  pillCountActive: {
+    color: 'rgba(10,36,80,0.6)',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  pillCountInactive: {
+    color: 'rgba(255,255,255,0.4)',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  aboutCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+  },
+  aboutTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  aboutHeading: {
+    flex: 1,
+  },
+  aboutTitle: {
+    color: COLORS.white,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  aboutSubtitle: {
+    color: COLORS.yellow,
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  aboutToggle: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  aboutToggleText: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  aboutText: {
+    color: COLORS.white,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 8,
+    opacity: 0.9,
   },
   emptyText: {
     fontSize: 14,
