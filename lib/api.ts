@@ -65,6 +65,48 @@ export async function getDrops(): Promise<Drop[]> {
   });
 }
 
+export type WireCategory =
+  | 'comics'
+  | 'trading-cards'
+  | 'sports-cards'
+  | 'digital'
+  | 'action-figures'
+  | 'overall';
+
+export interface WireStory {
+  id: string;
+  kicker: string;
+  title: string;
+  category: WireCategory;
+  summary: string;
+  imageUrl?: string;
+  sourceUrl?: string;
+  sourceName?: string;
+  publishedAt: string;
+}
+
+// Live News Feed stories. Never throws: a wire outage returns [] so the
+// article feed stays up.
+export async function getWireStories(): Promise<WireStory[]> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/news-wire`);
+    if (!res.ok) return [];
+    const json = await res.json();
+    return json.items ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export const WIRE_CATEGORY_LABELS: Record<WireCategory, string> = {
+  comics: 'Comics',
+  'trading-cards': 'Trading Cards',
+  'sports-cards': 'Sports Cards',
+  digital: 'Digital',
+  'action-figures': 'Action Figures',
+  overall: 'Collectibles',
+};
+
 export type MarketCategory = 'comics' | 'sports-cards' | 'trading-cards' | 'digital' | 'overall';
 export type MarketItemType = 'sale' | 'auction-result' | 'price-move' | 'market-news';
 
