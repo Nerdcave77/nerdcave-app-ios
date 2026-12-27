@@ -240,6 +240,13 @@ export async function loadTrackedCollectibles(): Promise<TrackedCollectible[]> {
     cache = [];
   }
   notify();
+  void import('@/lib/portfolio-widget')
+    .then(({ persistPortfolioWidgetSnapshot }) => {
+      persistPortfolioWidgetSnapshot(cache);
+    })
+    .catch(() => {
+      // Widget sharing is best-effort when the native module is unavailable.
+    });
   return cache;
 }
 
@@ -251,6 +258,13 @@ async function storeTrackedCollectibles(list: TrackedCollectible[]): Promise<voi
   } catch {
     // Storage failed: the in-memory state still flips for this tap.
   }
+  void import('@/lib/portfolio-widget')
+    .then(({ persistPortfolioWidgetSnapshot }) => {
+      persistPortfolioWidgetSnapshot(cache);
+    })
+    .catch(() => {
+      // Widget sharing is best-effort when the native module is unavailable.
+    });
 }
 
 export function lookupToTracked(

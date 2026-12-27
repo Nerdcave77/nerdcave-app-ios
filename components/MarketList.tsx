@@ -166,13 +166,19 @@ interface TrackingDisplay {
 // lives in the Market tab. The Market | Portfolio toggle stays visible
 // in compact mode so Portfolio is reachable from the Duo pane. The tab
 // about card starts closed in compact mode to keep the pane scannable.
-export default function MarketList({ compact = false }: { compact?: boolean }) {
+export default function MarketList({
+  compact = false,
+  initialPane = 'market',
+}: {
+  compact?: boolean;
+  initialPane?: MarketPane;
+}) {
   const { colors } = useTheme();
   const [items, setItems] = useState<MarketNews[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pane, setPane] = useState<MarketPane>('market');
+  const [pane, setPane] = useState<MarketPane>(initialPane);
   const [section, setSection] = useState<Section>('news');
   const [query, setQuery] = useState('');
   const [trackQuery, setTrackQuery] = useState('');
@@ -201,6 +207,10 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
       setTracked([...getTrackedProjects()]);
     });
   }, [load]);
+
+  useEffect(() => {
+    setPane(initialPane);
+  }, [initialPane]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);

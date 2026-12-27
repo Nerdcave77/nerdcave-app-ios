@@ -19,8 +19,10 @@ const OPTIONS: { key: DuoRightPane; label: string }[] = [
 // and Drops with the toggle at its top. Each pane scrolls independently.
 export default function DuoHome({
   initialRight = 'market',
+  initialMarketPane = 'market',
 }: {
   initialRight?: DuoRightPane;
+  initialMarketPane?: 'market' | 'portfolio';
 }) {
   const { colors } = useTheme();
   const [right, setRight] = useState<DuoRightPane>(initialRight);
@@ -63,7 +65,7 @@ export default function DuoHome({
             ))}
           </View>
           {right === 'market' ? (
-            <MarketList compact />
+            <MarketList compact initialPane={initialMarketPane} />
           ) : (
             <DropsList compact />
           )}
