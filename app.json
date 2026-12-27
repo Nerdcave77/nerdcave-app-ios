@@ -23,6 +23,7 @@
     "owner": "nerdcave77",
     "icon": "./assets/images/icon.png",
     "ios": {
+      "appleTeamId": "QU5UG44CKF",
       "buildNumber": "35",
       "bundleIdentifier": "io.nerdcave77.reader",
       "supportsTablet": true,
