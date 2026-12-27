@@ -11,14 +11,24 @@ import {
 } from 'react-native';
 import { COLORS } from '@/constants/theme';
 import { useTheme } from '@/lib/theme';
-import { getArticles, type Article } from '@/lib/api';
+import {
+  getArticles,
+  getWireStories,
+  type Article,
+  type WireStory,
+} from '@/lib/api';
 import ArticleCard from '@/components/ArticleCard';
+import WireCard from '@/components/WireCard';
 
 // Article feed list. Shared by the Feed tab and the Duo two-pane layout.
-// In compact mode (Duo pane) the big brand header is skipped.
+// In compact mode (Duo pane) the big brand header is skipped. News Feed
+// stories (when the wire has any) render in their own section above the
+// articles; getWireStories never throws, so a wire outage just hides
+// the section and the article feed is unaffected.
 export default function FeedList({ compact = false }: { compact?: boolean }) {
   const { colors } = useTheme();
   const [articles, setArticles] = useState<Article[]>([]);
+  const [wireStories, setWireStories] = useState<WireStory[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,8 +36,9 @@ export default function FeedList({ compact = false }: { compact?: boolean }) {
   const load = useCallback(async () => {
     try {
       setError(null);
-      const list = await getArticles();
+      const [list, wire] = await Promise.all([getArticles(), getWireStories()]);
       setArticles(list);
+      setWireStories(wire);
     } catch {
       setError('Could not load articles. Check your connection.');
     } finally {
@@ -72,22 +83,34 @@ export default function FeedList({ compact = false }: { compact?: boolean }) {
         />
       }
       ListHeaderComponent={
-        compact ? undefined : (
-          <View style={styles.header}>
-            <Image
-              source={require('@/assets/images/logo.png')}
-              style={styles.logo}
-            />
-            <View>
-              <Text style={[styles.brand, { color: colors.ink }]}>
-                Nerdcave<Text style={styles.brandAccent}>77</Text>
-              </Text>
-              <Text style={[styles.tagline, { color: colors.ink }]}>
-                Digital &amp; physical collectibles news
-              </Text>
+        <>
+          {!compact && (
+            <View style={styles.header}>
+              <Image
+                source={require('@/assets/images/logo.png')}
+                style={styles.logo}
+              />
+              <View>
+                <Text style={[styles.brand, { color: colors.ink }]}>
+                  Nerdcave<Text style={styles.brandAccent}>77</Text>
+                </Text>
+                <Text style={[styles.tagline, { color: colors.ink }]}>
+                  Digital &amp; physical collectibles news
+                </Text>
+              </View>
             </View>
-          </View>
-        )
+          )}
+          {wireStories.length > 0 && (
+            <View>
+              <Text style={[styles.wireHeading, { color: colors.ink }]}>
+                News Feed
+              </Text>
+              {wireStories.map((story) => (
+                <WireCard key={story.id} story={story} />
+              ))}
+            </View>
+          )}
+        </>
       }
       ListEmptyComponent={
         error ? (
@@ -143,6 +166,13 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
     opacity: 0.75,
     marginTop: 2,
+  },
+  wireHeading: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: COLORS.ink,
+    letterSpacing: -0.3,
+    marginBottom: 12,
   },
   center: {
     flex: 1,
