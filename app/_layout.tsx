@@ -14,6 +14,7 @@ import {
   setEmailPromptState,
   type EmailPromptState,
 } from '@/lib/newsletter';
+import { loadTrackedCollectibles } from '@/lib/collectibles';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -35,6 +36,10 @@ let introPlayed = false;
 export default function RootLayout() {
   const [showIntro, setShowIntro] = useState(() => !introPlayed);
   const [showEmailPrompt, setShowEmailPrompt] = useState(false);
+
+  useEffect(() => {
+    void loadTrackedCollectibles();
+  }, []);
 
   useEffect(() => {
     initOneSignal();
