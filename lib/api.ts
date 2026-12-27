@@ -185,3 +185,136 @@ export function formatDropDate(iso: string, timeLabel?: string, status?: Drop['s
   });
   return timeLabel ? `${date} · ${timeLabel}` : date;
 }
+
+export type TrackerChain = 'ethereum' | 'polygon' | 'base' | 'solana';
+
+export interface TrackerLookupItem {
+  name: string;
+  collection?: string;
+  chain: TrackerChain;
+  image_url?: string;
+  contractAddress: string;
+  tokenId: string;
+  tokenType?: string;
+  setName?: string;
+  year?: string;
+  grader?: string;
+  grade?: string;
+  cert?: string;
+  currentValueUsd?: number;
+  floorPriceNative?: number;
+  floorCurrency?: string;
+  valueSource?: 'courtyard-fmv' | 'floor' | 'last-sale';
+  courtyardProof?: string;
+}
+
+export interface TrackerWalletResult {
+  items: TrackerLookupItem[];
+  pageKey?: string;
+}
+
+export interface TrackerRefreshUpdate {
+  id: string;
+  item: TrackerLookupItem;
+}
+
+function asLookupItems(json: {
+  items?: TrackerLookupItem[];
+  nfts?: TrackerLookupItem[];
+}): TrackerLookupItem[] {
+  if (Array.isArray(json.items)) return json.items;
+  if (Array.isArray(json.nfts)) return json.nfts;
+  return [];
+}
+
+async function readApiError(res: Response, fallback: string): Promise<string> {
+  try {
+    const json = (await res.json()) as { error?: string; setupNote?: string };
+    return json.setupNote || json.error || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function fetchTrackerWallet(params: {
+  address: string;
+  chain: TrackerChain;
+  pageKey?: string;
+}): Promise<TrackerWalletResult> {
+  const res = await fetch(`${API_BASE_URL}/tracker/wallet`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      address: params.address,
+      chain: params.chain,
+      pageKey: params.pageKey,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(await readApiError(res, `Could not load ${params.chain}.`));
+  }
+  const json = (await res.json()) as {
+    items?: TrackerLookupItem[];
+    nfts?: TrackerLookupItem[];
+    pageKey?: string;
+  };
+  return { items: asLookupItems(json), pageKey: json.pageKey };
+}
+
+export async function lookupTrackerItem(body: {
+  chain?: TrackerChain;
+  contractAddress?: string;
+  tokenId?: string;
+  query?: string;
+}): Promise<TrackerLookupItem> {
+  const res = await fetch(`${API_BASE_URL}/tracker/lookup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    item?: TrackerLookupItem;
+    error?: string;
+    setupNote?: string;
+  };
+  if (!res.ok || !json.item) {
+    throw new Error(json.setupNote || json.error || 'Could not look up that collectible.');
+  }
+  return json.item;
+}
+
+export async function refreshTrackerItems(
+  items: { id: string; chain: TrackerChain; contractAddress: string; tokenId: string }[],
+): Promise<{
+  updates: TrackerRefreshUpdate[];
+  errors: { id: string; error: string }[];
+  setupNote?: string;
+}> {
+  const updates: TrackerRefreshUpdate[] = [];
+  const errors: { id: string; error: string }[] = [];
+  let setupNote: string | undefined;
+
+  // The live refresh route prices at most 40 items per request.
+  for (let i = 0; i < items.length; i += 40) {
+    const batch = items.slice(i, i + 40);
+    const res = await fetch(`${API_BASE_URL}/tracker/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: batch }),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      updates?: TrackerRefreshUpdate[];
+      errors?: { id: string; error: string }[];
+      error?: string;
+      setupNote?: string;
+    };
+    if (!res.ok) {
+      throw new Error(json.setupNote || json.error || 'Could not refresh prices.');
+    }
+    updates.push(...(json.updates ?? []));
+    errors.push(...(json.errors ?? []));
+    if (json.setupNote) setupNote = json.setupNote;
+  }
+
+  return { updates, errors, setupNote };
+}
