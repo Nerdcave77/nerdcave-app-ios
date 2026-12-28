@@ -42,22 +42,26 @@ struct NerdcavePortfolioWidget: Widget {
   }
 }
 
-#Preview("Small", as: .systemSmall) {
-  NerdcavePortfolioWidget()
-} timeline: {
-  PortfolioEntry(date: .now, snapshot: .preview)
-  PortfolioEntry(date: .now, snapshot: .empty)
-}
-
-#Preview("Medium", as: .systemMedium) {
-  NerdcavePortfolioWidget()
-} timeline: {
-  PortfolioEntry(date: .now, snapshot: .preview)
-  PortfolioEntry(date: .now, snapshot: .empty)
-}
-
-#Preview("Lock Screen", as: .accessoryRectangular) {
-  NerdcavePortfolioWidget()
-} timeline: {
-  PortfolioEntry(date: .now, snapshot: .preview)
+// WidgetKit's `#Preview(_:as:widget:timeline:)` macro is iOS 17+.
+// PortfolioWidget deploys to iOS 16.4, so use PreviewProvider instead.
+struct NerdcavePortfolioWidget_Previews: PreviewProvider {
+  static var previews: some View {
+    Group {
+      PortfolioWidgetEntryView(entry: PortfolioEntry(date: .now, snapshot: .preview))
+        .previewContext(WidgetPreviewContext(family: .systemSmall))
+        .previewDisplayName("Small")
+      PortfolioWidgetEntryView(entry: PortfolioEntry(date: .now, snapshot: .empty))
+        .previewContext(WidgetPreviewContext(family: .systemSmall))
+        .previewDisplayName("Small Empty")
+      PortfolioWidgetEntryView(entry: PortfolioEntry(date: .now, snapshot: .preview))
+        .previewContext(WidgetPreviewContext(family: .systemMedium))
+        .previewDisplayName("Medium")
+      PortfolioWidgetEntryView(entry: PortfolioEntry(date: .now, snapshot: .empty))
+        .previewContext(WidgetPreviewContext(family: .systemMedium))
+        .previewDisplayName("Medium Empty")
+      PortfolioWidgetEntryView(entry: PortfolioEntry(date: .now, snapshot: .preview))
+        .previewContext(WidgetPreviewContext(family: .accessoryRectangular))
+        .previewDisplayName("Lock Screen")
+    }
+  }
 }
