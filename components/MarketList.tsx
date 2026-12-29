@@ -38,7 +38,6 @@ import {
   toggleTrackedProject,
   type TrackedProject,
 } from '@/lib/tracking';
-import PortfolioList from '@/components/PortfolioList';
 
 interface TrackControl {
   tracking: boolean;
@@ -137,16 +136,10 @@ const EMPTY_MESSAGES: Record<MarketTabKey, string> = {
 };
 
 type Section = 'news' | 'tracking';
-type MarketPane = 'market' | 'portfolio';
 
 const SECTIONS: { key: Section; label: string }[] = [
   { key: 'news', label: 'News' },
   { key: 'tracking', label: 'Tracking' },
-];
-
-const PANES: { key: MarketPane; label: string }[] = [
-  { key: 'market', label: 'Market' },
-  { key: 'portfolio', label: 'Portfolio' },
 ];
 
 interface TrackingDisplay {
@@ -157,28 +150,17 @@ interface TrackingDisplay {
 // Market news list with the web app's full feature set: search, the
 // category tabs (All / TCG / Sports Cards / Comics / NFTs, see
 // lib/market-tabs.ts), Track buttons on every card, and a Tracking
-// section. A top-level Market | Portfolio toggle sits above those
-// controls so the existing News / Tracking pills, category tabs, Track
-// buttons, and Tracking section stay intact. Shared by the Market tab
-// and the Duo two-pane layout; in compact mode (Duo pane) the heading
-// and the News / Tracking section pills are skipped, since the pane
-// already has its own Market / Drops toggle and the full Tracking view
-// lives in the Market tab. The Market | Portfolio toggle stays visible
-// in compact mode so Portfolio is reachable from the Duo pane. The tab
+// section. Shared by the Market tab and the Duo two-pane layout; in
+// compact mode (Duo pane) the heading and the News / Tracking section
+// pills are skipped, since the pane already has its own Market / Drops
+// toggle and the full Tracking view lives in the Market tab. The tab
 // about card starts closed in compact mode to keep the pane scannable.
-export default function MarketList({
-  compact = false,
-  initialPane = 'market',
-}: {
-  compact?: boolean;
-  initialPane?: MarketPane;
-}) {
+export default function MarketList({ compact = false }: { compact?: boolean }) {
   const { colors } = useTheme();
   const [items, setItems] = useState<MarketNews[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pane, setPane] = useState<MarketPane>(initialPane);
   const [section, setSection] = useState<Section>('news');
   const [query, setQuery] = useState('');
   const [trackQuery, setTrackQuery] = useState('');
@@ -207,10 +189,6 @@ export default function MarketList({
       setTracked([...getTrackedProjects()]);
     });
   }, [load]);
-
-  useEffect(() => {
-    setPane(initialPane);
-  }, [initialPane]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -318,51 +296,10 @@ export default function MarketList({
     [trackingDisplay, tq],
   );
 
-  const paneToggle = (
-    <View style={[styles.pills, compact ? styles.paneToggleCompact : undefined]}>
-      {PANES.map((p) => (
-        <Pressable
-          key={p.key}
-          onPress={() => setPane(p.key)}
-          style={[
-            styles.pill,
-            pane === p.key ? styles.pillActive : styles.pillInactive,
-          ]}
-          accessibilityRole="button"
-          accessibilityState={{ selected: pane === p.key }}
-        >
-          <Text
-            style={
-              pane === p.key ? styles.pillTextActive : styles.pillTextInactive
-            }
-          >
-            {p.label}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-
-  if (pane === 'portfolio') {
-    return (
-      <View style={styles.paneWrap}>
-        <View style={compact ? styles.paneTogglePadCompact : styles.paneTogglePad}>
-          {paneToggle}
-        </View>
-        <PortfolioList compact={compact} />
-      </View>
-    );
-  }
-
   if (loading && !refreshing) {
     return (
-      <View style={styles.paneWrap}>
-        <View style={compact ? styles.paneTogglePadCompact : styles.paneTogglePad}>
-          {paneToggle}
-        </View>
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={COLORS.yellow} />
-        </View>
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color={COLORS.yellow} />
       </View>
     );
   }
@@ -372,7 +309,6 @@ export default function MarketList({
 
   const header = (
     <View style={compact ? undefined : styles.header}>
-      {paneToggle}
       {!compact && (
         <>
           <Text style={[styles.heading, { color: colors.ink }]}>Market</Text>
@@ -627,20 +563,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: COLORS.white,
     marginTop: 12,
-  },
-  paneWrap: {
-    flex: 1,
-  },
-  paneTogglePad: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
-  paneTogglePadCompact: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  paneToggleCompact: {
-    marginTop: 0,
   },
   pills: {
     flexDirection: 'row',

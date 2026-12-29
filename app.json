@@ -27,11 +27,6 @@
       "buildNumber": "35",
       "bundleIdentifier": "io.nerdcave77.reader",
       "supportsTablet": true,
-      "entitlements": {
-        "com.apple.security.application-groups": [
-          "group.io.nerdcave77.reader"
-        ]
-      },
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Nerdcave77 does not use your location. This description is required because a third-party notification library references location APIs."
       }
@@ -53,8 +48,7 @@
         {
           "mode": "production"
         }
-      ],
-      "@bacons/apple-targets"
+      ]
     ],
     "scheme": "nerdcave77",
     "slug": "nerdcave77",

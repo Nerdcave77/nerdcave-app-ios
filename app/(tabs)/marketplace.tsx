@@ -1,5 +1,4 @@
 import { StyleSheet } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS } from '@/constants/theme';
 import { useTheme } from '@/lib/theme';
@@ -10,11 +9,9 @@ import MarketList from '@/components/MarketList';
 export default function MarketplaceScreen() {
   const { colors } = useTheme();
   const split = useIsWideLandscape();
-  const { pane } = useLocalSearchParams<{ pane?: string }>();
-  const initialPane = pane === 'portfolio' ? 'portfolio' : 'market';
 
   if (split) {
-    return <DuoHome initialRight="market" initialMarketPane={initialPane} />;
+    return <DuoHome initialRight="market" />;
   }
 
   return (
@@ -22,7 +19,7 @@ export default function MarketplaceScreen() {
       style={[styles.safe, { backgroundColor: colors.background }]}
       edges={['top']}
     >
-      <MarketList initialPane={initialPane} />
+      <MarketList />
     </SafeAreaView>
   );
 }
