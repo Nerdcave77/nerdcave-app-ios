@@ -24,11 +24,12 @@
     "icon": "./assets/images/icon.png",
     "ios": {
       "appleTeamId": "QU5UG44CKF",
-      "buildNumber": "35",
+      "buildNumber": "36",
       "bundleIdentifier": "io.nerdcave77.reader",
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Nerdcave77 does not use your location. This description is required because a third-party notification library references location APIs."
+        "NSLocationWhenInUseUsageDescription": "Nerdcave77 does not use your location. This description is required because a third-party notification library references location APIs.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "name": "Nerdcave77",
