@@ -15,7 +15,7 @@ export default function DropsGlassBackground() {
 const styles = StyleSheet.create({
   wrap: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#020d24',
+    backgroundColor: '#0a2450',
   },
   image: {
     width: '100%',

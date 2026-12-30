@@ -7,7 +7,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
@@ -31,6 +30,7 @@ import {
   dropTypeLabel,
 } from '@/lib/drop-art';
 import DropRemindButton from '@/components/DropRemindButton';
+import GlassFrost from '@/components/GlassFrost';
 
 const PANEL_EASE = Easing.bezier(0.2, 0.9, 0.2, 1);
 
@@ -93,15 +93,12 @@ export default function GlassDropPanel({
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         </Animated.View>
         <Animated.View style={[styles.panelWrap, panelStyle]}>
-          {reduceTransparency ? (
-            <View style={[styles.panel, styles.panelSolid]} />
-          ) : (
-            <BlurView
-              intensity={22}
-              tint="dark"
-              style={styles.panel}
-            />
-          )}
+          <GlassFrost
+            reduceTransparency={reduceTransparency}
+            radius={38}
+            intensity={56}
+            style={styles.panel}
+          />
           <View style={styles.panelContent}>
             <View style={styles.handle} />
             <View style={styles.artFrame}>
@@ -192,6 +189,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 38,
     borderTopRightRadius: 38,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.32)',
   },
   panel: {
     ...StyleSheet.absoluteFill,
@@ -199,14 +198,11 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 38,
     borderTopRightRadius: 38,
   },
-  panelSolid: {
-    backgroundColor: '#17396f',
-  },
   panelContent: {
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 28,
-    backgroundColor: 'rgba(2,13,36,0.28)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   handle: {
     alignSelf: 'center',

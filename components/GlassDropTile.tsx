@@ -34,6 +34,7 @@ import {
   dropTypeLabel,
 } from '@/lib/drop-art';
 import DropRemindButton from '@/components/DropRemindButton';
+import GlassFrost from '@/components/GlassFrost';
 
 const TILE_EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -220,32 +221,7 @@ export default function GlassDropTile({
         onTouchMove={onTouchMove}
         style={[styles.tile, tileStyle]}
       >
-        {reduceTransparency ? (
-          <View style={styles.solidFill} />
-        ) : (
-          <>
-            <LinearGradient
-              colors={[
-                'rgba(255,255,255,0.24)',
-                'rgba(255,255,255,0.08)',
-                'rgba(255,255,255,0.12)',
-              ]}
-              locations={[0, 0.42, 1]}
-              start={{ x: 0.15, y: 0 }}
-              end={{ x: 0.85, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <LinearGradient
-              colors={['rgba(255,255,255,0.30)', 'rgba(255,255,255,0)']}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 0.34 }}
-              style={styles.highlight}
-            />
-            <View style={styles.edgeTop} />
-            <View style={styles.edgeLeft} />
-            <View style={styles.edgeBottom} />
-          </>
-        )}
+        <GlassFrost reduceTransparency={reduceTransparency} radius={28} intensity={52} />
 
         <DropArt
           drop={drop}
@@ -304,59 +280,26 @@ const styles = StyleSheet.create({
   },
   shadowPlate: {
     position: 'absolute',
-    top: 14,
-    left: 14,
-    right: 14,
-    bottom: 2,
+    top: 10,
+    left: 10,
+    right: 10,
+    bottom: 0,
     borderRadius: 28,
-    backgroundColor: 'rgba(2,13,36,0.35)',
+    backgroundColor: 'rgba(10,36,80,0.18)',
     shadowColor: '#000000',
-    shadowOpacity: 0.67,
-    shadowOffset: { width: 0, height: 22 },
-    shadowRadius: 30,
+    shadowOpacity: 0.42,
+    shadowOffset: { width: 0, height: 14 },
+    shadowRadius: 22,
   },
   shadowWrapSolid: {
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.28,
   },
   tile: {
     borderRadius: 28,
     overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.04)',
-  },
-  solidFill: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: '#17396f',
-  },
-  highlight: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '34%',
-  },
-  edgeTop: {
-    position: 'absolute',
-    top: 1,
-    left: 1,
-    right: 1,
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.63)',
-  },
-  edgeLeft: {
-    position: 'absolute',
-    top: 1,
-    bottom: 1,
-    left: 1,
-    width: 1,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-  },
-  edgeBottom: {
-    position: 'absolute',
-    bottom: 1,
-    left: 1,
-    right: 1,
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.32)',
   },
   artFrame: {
     marginTop: 9,

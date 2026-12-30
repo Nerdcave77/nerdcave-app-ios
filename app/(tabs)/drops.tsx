@@ -23,6 +23,6 @@ export default function DropsScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: '#020d24',
+    backgroundColor: '#0a2450',
   },
 });

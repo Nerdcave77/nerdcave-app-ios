@@ -46,7 +46,7 @@ export function dropCategoryIcon(
 export function dropCategoryGradient(
   type: Drop['type']
 ): readonly [string, string] {
-  if (type === 'physical') return ['#1d4f9a', '#0a2450'];
-  if (type === 'comics') return ['#a8472f', '#3a1a28'];
-  return ['#3b4fd6', '#143f94'];
+  if (type === 'physical') return ['#3d8dff', '#123a86'];
+  if (type === 'comics') return ['#ff7a45', '#8a2a3a'];
+  return ['#6d7cff', '#1f5bd6'];
 }

@@ -194,6 +194,7 @@ export default function DropsList({ compact = false }: { compact?: boolean }) {
         keyExtractor={(item) => item.key}
         onScroll={onScroll}
         scrollEventThrottle={16}
+        style={styles.listView}
         contentContainerStyle={styles.list}
         refreshControl={
           <RefreshControl
@@ -316,12 +317,16 @@ export default function DropsList({ compact = false }: { compact?: boolean }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#020d24',
+    backgroundColor: '#0a2450',
   },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  listView: {
+    flex: 1,
+    backgroundColor: 'transparent',
   },
   list: {
     paddingHorizontal: SIDE_PAD,
