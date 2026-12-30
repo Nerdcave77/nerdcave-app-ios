@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Stack, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import {
-  OneSignal,
-  type NotificationClickEvent,
-} from 'react-native-onesignal';
-import { initOneSignal } from '@/lib/onesignal';
+import { initOneSignal, subscribeNotificationClicks } from '@/lib/onesignal';
 import { ThemeProvider, ThemedStatusBar } from '@/lib/theme';
 import LaunchIntro from '@/components/LaunchIntro';
 import EmailCaptureCard from '@/components/EmailCaptureCard';
@@ -42,10 +38,7 @@ export default function RootLayout() {
     // Tapping a push opens what it points at.
     // Webhook sets data.postId and url https://app.nerdcave77.io/article/<id>.
     // Drop reminders set data.dropId.
-    const onNotificationClick = (event: NotificationClickEvent) => {
-      const data = event.notification.additionalData as
-        | { postId?: string; dropId?: string }
-        | undefined;
+    return subscribeNotificationClicks((data) => {
       const postId = data?.postId;
       if (postId) {
         router.push(`/article/${encodeURIComponent(postId)}`);
@@ -55,12 +48,7 @@ export default function RootLayout() {
       if (dropId) {
         router.push(`/drop/${encodeURIComponent(dropId)}`);
       }
-    };
-    OneSignal.Notifications.addEventListener('click', onNotificationClick);
-
-    return () => {
-      OneSignal.Notifications.removeEventListener('click', onNotificationClick);
-    };
+    });
   }, []);
 
   // Safety net: if the intro never renders, don't trap the native splash.

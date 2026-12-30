@@ -1,27 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { COLORS } from '@/constants/theme';
-import { useTheme } from '@/lib/theme';
 import {
   formatDropDate,
   getDrops,
-  isTbaDrop,
-  timeUntil,
   type Drop,
 } from '@/lib/api';
-import { dropDestination } from '@/lib/brands';
-import DropRemindButton from '@/components/DropRemindButton';
+import { useShowsSideRail } from '@/hooks/useIsWide';
+import { useGlassAccessibility } from '@/hooks/useGlassAccessibility';
+import DropsGlassBackground from '@/components/DropsGlassBackground';
+import GlassDropTile from '@/components/GlassDropTile';
+import GlassDropPanel from '@/components/GlassDropPanel';
 
 type Filter = 'all' | 'physical' | 'digital' | 'comics';
 
@@ -32,68 +35,70 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'comics', label: 'Comics' },
 ];
 
-function StatusBadge({ status }: { status: Drop['status'] }) {
-  return (
-    <Text style={[styles.badge, status === 'confirmed' ? styles.badgeConfirmed : status === 'rumor' ? styles.badgeRumor : styles.badgeWatch]}>
-      {status === 'confirmed' ? 'CONFIRMED' : status === 'rumor' ? 'RUMOR' : 'WATCH'}
-    </Text>
-  );
-}
+const SIDE_PAD = 16;
+const GAP_X = 14;
 
-function DropCard({ drop }: { drop: Drop }) {
-  const destination = dropDestination(drop);
+type GridRow = {
+  key: string;
+  featured?: Drop;
+  tiles: Drop[];
+};
 
-  const openDestination = useCallback(() => {
-    if (destination) WebBrowser.openBrowserAsync(destination);
-  }, [destination]);
+function buildRows(drops: Drop[], columns: number): GridRow[] {
+  if (drops.length === 0) return [];
+  const featured = drops[0];
+  const rest = drops.slice(1);
+  const rows: GridRow[] = [];
 
-  const openDrop = useCallback(() => {
-    router.push(`/drop/${encodeURIComponent(drop.id)}`);
-  }, [drop.id]);
+  if (columns >= 3) {
+    const beside = rest[0];
+    rows.push({
+      key: `featured-${featured.id}`,
+      featured,
+      tiles: beside ? [beside] : [],
+    });
+    for (let i = beside ? 1 : 0; i < rest.length; i += 3) {
+      const tiles = rest.slice(i, i + 3);
+      rows.push({
+        key: `row-${tiles.map((d) => d.id).join('-')}`,
+        tiles,
+      });
+    }
+    return rows;
+  }
 
-  return (
-    <Pressable style={styles.card} onPress={openDrop}>
-      <View style={styles.cardTop}>
-        <View style={styles.cardMain}>
-          <Text style={styles.date}>
-            {formatDropDate(drop.date, drop.timeLabel, drop.status).toUpperCase()}
-          </Text>
-          <Text style={styles.title}>
-            {drop.name} <StatusBadge status={drop.status} />
-          </Text>
-          <Text style={styles.meta}>
-            {drop.brand} · {drop.type === 'physical' ? 'Trading cards' : drop.type === 'comics' ? 'Comics' : 'Digital collectible'}
-          </Text>
-        </View>
-        {!isTbaDrop(drop) && (
-          <View style={styles.countdown}>
-            <Text style={styles.countdownText}>{timeUntil(drop.date, drop.status)}</Text>
-          </View>
-        )}
-      </View>
-      <View style={styles.cardActions}>
-        <DropRemindButton dropId={drop.id} />
-        {!!destination && (
-          <Pressable onPress={openDestination} style={styles.details}>
-            <Text style={styles.detailsText}>Go to drop</Text>
-          </Pressable>
-        )}
-      </View>
-    </Pressable>
-  );
+  rows.push({
+    key: `featured-${featured.id}`,
+    featured,
+    tiles: [],
+  });
+  for (let i = 0; i < rest.length; i += 2) {
+    const tiles = rest.slice(i, i + 2);
+    rows.push({
+      key: `row-${tiles.map((d) => d.id).join('-')}`,
+      tiles,
+    });
+  }
+  return rows;
 }
 
 // Drop calendar list. Shared by the Drops tab and the Duo two-pane layout.
 // In compact mode (Duo pane) the big "Drop Calendar" heading is skipped but
 // the filter pills stay, since they are functional.
 export default function DropsList({ compact = false }: { compact?: boolean }) {
-  const { colors } = useTheme();
+  const rail = useShowsSideRail();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { reduceMotion, reduceTransparency } = useGlassAccessibility();
   const [drops, setDrops] = useState<Drop[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listWidth, setListWidth] = useState(0);
+  const [listHeight, setListHeight] = useState(0);
+  const [panelDrop, setPanelDrop] = useState<Drop | null>(null);
+  const scrollY = useSharedValue(0);
 
   const load = useCallback(async () => {
     try {
@@ -115,6 +120,12 @@ export default function DropsList({ compact = false }: { compact?: boolean }) {
     setRefreshing(true);
     load();
   }, [load]);
+
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
 
   const q = query.trim().toLowerCase();
   const matchesQuery = (d: Drop) => {
@@ -140,238 +151,236 @@ export default function DropsList({ compact = false }: { compact?: boolean }) {
     (d) => matchesQuery(d) && (filter === 'all' || d.type === filter)
   );
 
+  const columns = rail ? 3 : 2;
+  const rows = useMemo(() => buildRows(visible, columns), [visible, columns]);
+
+  // The side rail is 88pt. If onLayout has not fired yet, keep tiles
+  // inside the content area instead of the full window width.
+  const measuredWidth = listWidth || Math.max(0, windowWidth - (rail ? 88 : 0));
+  const innerWidth = Math.max(0, measuredWidth - SIDE_PAD * 2);
+  const colWidth =
+    columns > 0
+      ? (innerWidth - GAP_X * (columns - 1)) / columns
+      : innerWidth;
+  const featuredWidth =
+    columns >= 3 ? colWidth * 2 + GAP_X : innerWidth;
+
+  const openDrop = useCallback((drop: Drop) => {
+    router.push(`/drop/${encodeURIComponent(drop.id)}`);
+  }, []);
+
   if (loading && !refreshing) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.yellow} />
+      <View style={styles.screen}>
+        <DropsGlassBackground />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={COLORS.yellow} />
+        </View>
       </View>
     );
   }
 
   return (
-    <FlatList
-      data={visible}
-      keyExtractor={(item) => item.id}
-      renderItem={({ item }) => <DropCard drop={item} />}
-      contentContainerStyle={styles.list}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={COLORS.yellow}
-        />
-      }
-      ListHeaderComponent={
-        <View>
-          {!compact && (
-            <>
-              <Text style={[styles.heading, { color: colors.ink }]}>
-                Drop Calendar
-              </Text>
-              <Text style={[styles.subheading, { color: colors.ink }]}>
-                Upcoming physical card sets, comics &amp; digital collectible drops. Never miss one.
-              </Text>
-            </>
-          )}
-          <TextInput
-            style={styles.search}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search drops..."
-            placeholderTextColor="rgba(255,255,255,0.4)"
-            autoCapitalize="none"
-            autoCorrect={false}
-            clearButtonMode="while-editing"
+    <View
+      style={styles.screen}
+      onLayout={(event) => {
+        setListWidth(event.nativeEvent.layout.width);
+        setListHeight(event.nativeEvent.layout.height);
+      }}
+    >
+      <DropsGlassBackground />
+      <Animated.FlatList
+        data={rows}
+        keyExtractor={(item) => item.key}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={COLORS.yellow}
           />
-          <View style={styles.filters}>
-            {FILTERS.map((f) => (
-              <Pressable
-                key={f.key}
-                onPress={() => setFilter(f.key)}
-                style={[
-                  styles.pill,
-                  filter === f.key ? styles.pillActive : styles.pillInactive,
-                ]}
-              >
-                <Text
-                  style={
-                    filter === f.key ? styles.pillTextActive : styles.pillTextInactive
-                  }
-                >
-                  {f.label}
+        }
+        ListHeaderComponent={
+          <View>
+            {!compact && (
+              <>
+                <Text style={styles.heading}>Drop Calendar</Text>
+                <Text style={styles.subheading}>
+                  Upcoming physical card sets, comics &amp; digital collectible drops. Never miss one.
                 </Text>
-              </Pressable>
-            ))}
-          </View>
-          {!!error && (
-            <View style={styles.error}>
-              <Text style={styles.errorText}>{error}</Text>
+              </>
+            )}
+            <TextInput
+              style={styles.search}
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search drops..."
+              placeholderTextColor="rgba(255,255,255,0.4)"
+              autoCapitalize="none"
+              autoCorrect={false}
+              clearButtonMode="while-editing"
+            />
+            <View style={styles.filters}>
+              {FILTERS.map((f) => (
+                <Pressable
+                  key={f.key}
+                  onPress={() => setFilter(f.key)}
+                  style={[
+                    styles.pill,
+                    filter === f.key ? styles.pillActive : styles.pillInactive,
+                  ]}
+                >
+                  <Text
+                    style={
+                      filter === f.key ? styles.pillTextActive : styles.pillTextInactive
+                    }
+                  >
+                    {f.label}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
-          )}
-        </View>
-      }
-      ListEmptyComponent={
-        !error ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyBody}>
-              {q
-                ? `No results for "${query.trim()}".`
-                : drops.length === 0
-                  ? 'No drops on the calendar yet — new releases land here as they are announced. Check back soon.'
-                  : 'Nothing in this category yet — try another filter.'}
-            </Text>
-            <Text style={styles.emptyNote}>
-              Enable notifications in Settings and we’ll ping you when drops are added.
-            </Text>
+            {!!error && (
+              <View style={styles.error}>
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            )}
           </View>
-        ) : undefined
-      }
-    />
+        }
+        renderItem={({ item }) => {
+          if (measuredWidth <= 0) return null;
+          return (
+            <View style={styles.row}>
+              {item.featured && (
+                <GlassDropTile
+                  drop={item.featured}
+                  size="main"
+                  width={featuredWidth}
+                  scrollY={scrollY}
+                  screenHeight={listHeight || windowHeight || 800}
+                  reduceMotion={reduceMotion}
+                  reduceTransparency={reduceTransparency}
+                  onPress={() => openDrop(item.featured!)}
+                />
+              )}
+              {item.tiles.map((drop) => (
+                <GlassDropTile
+                  key={drop.id}
+                  drop={drop}
+                  size="small"
+                  width={colWidth}
+                  scrollY={scrollY}
+                  screenHeight={listHeight || windowHeight || 800}
+                  reduceMotion={reduceMotion}
+                  reduceTransparency={reduceTransparency}
+                  onPress={() => setPanelDrop(drop)}
+                />
+              ))}
+            </View>
+          );
+        }}
+        ListEmptyComponent={
+          !error ? (
+            <View
+              style={[
+                styles.empty,
+                reduceTransparency && styles.emptySolid,
+              ]}
+            >
+              <Text style={styles.emptyBody}>
+                {q
+                  ? `No results for "${query.trim()}".`
+                  : drops.length === 0
+                    ? 'No drops on the calendar yet — new releases land here as they are announced. Check back soon.'
+                    : 'Nothing in this category yet — try another filter.'}
+              </Text>
+              <Text style={styles.emptyNote}>
+                Enable notifications in Settings and we’ll ping you when drops are added.
+              </Text>
+            </View>
+          ) : undefined
+        }
+      />
+      <GlassDropPanel
+        drop={panelDrop}
+        reduceMotion={reduceMotion}
+        reduceTransparency={reduceTransparency}
+        onClose={() => setPanelDrop(null)}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: '#020d24',
+  },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   list: {
-    paddingHorizontal: 16,
+    paddingHorizontal: SIDE_PAD,
     paddingBottom: 24,
   },
   heading: {
-    fontSize: 30,
-    fontWeight: '900',
-    color: COLORS.ink,
-    letterSpacing: -0.5,
+    fontSize: 33,
+    fontWeight: '700',
+    color: '#ffffff',
     paddingTop: 12,
   },
   subheading: {
     fontSize: 14,
-    color: COLORS.ink,
-    opacity: 0.75,
+    color: '#d5e0f7',
     marginTop: 4,
   },
   filters: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 12,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   search: {
-    backgroundColor: COLORS.card,
-    borderRadius: 12,
+    backgroundColor: 'rgba(2,13,36,0.40)',
+    borderRadius: 22,
+    height: 44,
     paddingHorizontal: 16,
-    paddingVertical: 10,
     fontSize: 15,
-    color: COLORS.white,
+    color: '#ffffff',
     marginTop: 12,
   },
   pill: {
-    borderRadius: 999,
+    height: 44,
+    borderRadius: 22,
     paddingHorizontal: 16,
-    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pillActive: {
-    backgroundColor: COLORS.yellow,
+    backgroundColor: '#ffd60a',
   },
   pillInactive: {
-    backgroundColor: COLORS.card,
+    backgroundColor: 'rgba(10,36,80,0.88)',
   },
   pillTextActive: {
-    color: COLORS.cardDeep,
+    color: '#020d24',
     fontSize: 14,
     fontWeight: '700',
   },
   pillTextInactive: {
-    color: 'rgba(255,255,255,0.7)',
+    color: 'rgba(255,255,255,0.78)',
     fontSize: 14,
     fontWeight: '600',
   },
-  card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-  },
-  cardTop: {
+  row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: 12,
-  },
-  cardMain: {
-    flex: 1,
-    minWidth: 0,
-  },
-  date: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-    color: COLORS.yellow,
-  },
-  title: {
-    marginTop: 4,
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.white,
-    lineHeight: 23,
-  },
-  badge: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    overflow: 'hidden',
-  },
-  badgeConfirmed: {
-    backgroundColor: 'rgba(52,211,153,0.2)',
-    color: '#6ee7b7',
-  },
-  badgeRumor: {
-    backgroundColor: 'rgba(249,115,22,0.2)',
-    color: '#fdba74',
-  },
-  badgeWatch: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    color: 'rgba(255,255,255,0.6)',
-  },
-  meta: {
-    marginTop: 4,
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
-  },
-  countdown: {
-    backgroundColor: COLORS.cardDeep,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  countdownText: {
-    color: COLORS.yellow,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  cardActions: {
-    marginTop: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  details: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  detailsText: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 14,
-    fontWeight: '600',
+    gap: GAP_X,
   },
   error: {
     backgroundColor: 'rgba(239,68,68,0.12)',
@@ -384,20 +393,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   empty: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 28,
     padding: 24,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  emptySolid: {
+    backgroundColor: '#17396f',
   },
   emptyBody: {
-    color: 'rgba(255,255,255,0.6)',
+    color: 'rgba(255,255,255,0.72)',
     fontSize: 14,
     lineHeight: 20,
     textAlign: 'center',
   },
   emptyNote: {
     marginTop: 12,
-    color: 'rgba(255,255,255,0.4)',
+    color: 'rgba(255,255,255,0.45)',
     fontSize: 12,
     textAlign: 'center',
   },

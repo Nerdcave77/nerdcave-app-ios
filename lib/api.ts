@@ -42,6 +42,13 @@ export interface Drop {
   timeLabel?: string;
   url?: string;
   status: 'confirmed' | 'rumor' | 'watch';
+  // Optional art fields if the drops API ever includes them. The current
+  // payload has none, and the Drops UI never invents cover art.
+  imageUrl?: string;
+  image_url?: string;
+  image?: string;
+  thumbnailUrl?: string;
+  thumbnail_url?: string;
 }
 
 export function isTbaDrop(drop: Pick<Drop, 'date' | 'status'>): boolean {

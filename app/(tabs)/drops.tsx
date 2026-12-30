@@ -1,13 +1,11 @@
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS } from '@/constants/theme';
-import { useTheme } from '@/lib/theme';
+import { StatusBar } from 'expo-status-bar';
 import { useIsWideLandscape } from '@/hooks/useIsWide';
 import DuoHome from '@/components/DuoHome';
 import DropsList from '@/components/DropsList';
 
 export default function DropsScreen() {
-  const { colors } = useTheme();
   const split = useIsWideLandscape();
 
   if (split) {
@@ -15,10 +13,8 @@ export default function DropsScreen() {
   }
 
   return (
-    <SafeAreaView
-      style={[styles.safe, { backgroundColor: colors.background }]}
-      edges={['top']}
-    >
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <StatusBar style="light" />
       <DropsList />
     </SafeAreaView>
   );
@@ -27,6 +23,6 @@ export default function DropsScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: '#020d24',
   },
 });

@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { OneSignal } from 'react-native-onesignal';
+import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL, COLORS } from '@/constants/theme';
-import { isPushOptedIn, requestPushPermission } from '@/lib/onesignal';
+import {
+  getPushSubscriptionId,
+  isPushOptedIn,
+  requestPushPermission,
+} from '@/lib/onesignal';
 
 type State = 'idle' | 'working' | 'done' | 'unsupported';
 
@@ -36,11 +40,7 @@ async function writeLocal(map: Record<string, boolean>): Promise<void> {
 }
 
 async function getPlayerId(): Promise<string | null> {
-  try {
-    return await OneSignal.User.pushSubscription.getIdAsync();
-  } catch {
-    return null;
-  }
+  return getPushSubscriptionId();
 }
 
 async function registerServer(dropId: string, playerId: string): Promise<boolean> {
@@ -56,7 +56,13 @@ async function registerServer(dropId: string, playerId: string): Promise<boolean
   }
 }
 
-export default function DropRemindButton({ dropId }: { dropId: string }) {
+export default function DropRemindButton({
+  dropId,
+  variant = 'default',
+}: {
+  dropId: string;
+  variant?: 'default' | 'glass';
+}) {
   const [state, setState] = useState<State>('idle');
 
   useEffect(() => {
@@ -118,11 +124,43 @@ export default function DropRemindButton({ dropId }: { dropId: string }) {
     }
   };
 
+  const glass = variant === 'glass';
+
   if (state === 'done') {
     return (
-      <Text style={styles.done}>
+      <Text style={[styles.done, glass && styles.glassDone]}>
         <Text style={styles.check}>✓ </Text>Reminder on
       </Text>
+    );
+  }
+
+  const label =
+    state === 'unsupported' ? 'Enable push in Settings' : '🔔 Remind me';
+
+  if (glass) {
+    return (
+      <Pressable
+        onPress={remind}
+        disabled={state === 'working'}
+        style={({ pressed }) => [
+          styles.glassPress,
+          state === 'unsupported' && styles.buttonDisabled,
+          pressed && state === 'idle' && styles.buttonPressed,
+        ]}
+      >
+        <LinearGradient
+          colors={['#ffe45c', '#ffd60a', '#f5c800']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.glassButton}
+        >
+          {state === 'working' ? (
+            <ActivityIndicator size="small" color="#020d24" />
+          ) : (
+            <Text style={styles.glassButtonText}>{label}</Text>
+          )}
+        </LinearGradient>
+      </Pressable>
     );
   }
 
@@ -139,11 +177,7 @@ export default function DropRemindButton({ dropId }: { dropId: string }) {
       {state === 'working' ? (
         <ActivityIndicator size="small" color={COLORS.cardDeep} />
       ) : (
-        <Text style={styles.buttonText}>
-          {state === 'unsupported'
-            ? 'Enable push in Settings'
-            : `🔔 Remind me`}
-        </Text>
+        <Text style={styles.buttonText}>{label}</Text>
       )}
     </Pressable>
   );
@@ -182,5 +216,25 @@ const styles = StyleSheet.create({
   },
   check: {
     color: COLORS.yellow,
+  },
+  glassPress: {
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  glassButton: {
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glassButtonText: {
+    color: '#020d24',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  glassDone: {
+    fontWeight: '600',
   },
 });
