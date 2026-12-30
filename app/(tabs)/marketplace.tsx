@@ -1,13 +1,9 @@
-import { StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS } from '@/constants/theme';
-import { useTheme } from '@/lib/theme';
 import { useIsWideLandscape } from '@/hooks/useIsWide';
+import WallScreen from '@/components/slab/WallScreen';
 import DuoHome from '@/components/DuoHome';
 import MarketList from '@/components/MarketList';
 
 export default function MarketplaceScreen() {
-  const { colors } = useTheme();
   const split = useIsWideLandscape();
 
   if (split) {
@@ -15,18 +11,8 @@ export default function MarketplaceScreen() {
   }
 
   return (
-    <SafeAreaView
-      style={[styles.safe, { backgroundColor: colors.background }]}
-      edges={['top']}
-    >
+    <WallScreen>
       <MarketList />
-    </SafeAreaView>
+    </WallScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-});

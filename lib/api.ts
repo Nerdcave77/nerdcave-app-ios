@@ -42,6 +42,8 @@ export interface Drop {
   timeLabel?: string;
   url?: string;
   status: 'confirmed' | 'rumor' | 'watch';
+  /** Official product picture. The feed does not send it yet. */
+  imageUrl?: string;
 }
 
 export function isTbaDrop(drop: Pick<Drop, 'date' | 'status'>): boolean {
@@ -184,4 +186,19 @@ export function formatDropDate(iso: string, timeLabel?: string, status?: Drop['s
     timeZone: 'America/New_York',
   });
   return timeLabel ? `${date} · ${timeLabel}` : date;
+}
+
+/** Large countdown for the slab label, e.g. { big: "13", unit: "HRS" }. */
+export function slabCountdown(drop: Pick<Drop, 'date' | 'status'>): {
+  big: string;
+  unit?: string;
+} {
+  if (isTbaDrop(drop)) return { big: 'TBA' };
+  const hours = (new Date(drop.date).getTime() - Date.now()) / 3600000;
+  if (Number.isNaN(hours)) return { big: 'TBA' };
+  if (hours <= -24) return { big: 'OUT' };
+  if (hours <= 0) return { big: 'LIVE' };
+  if (hours < 1) return { big: String(Math.ceil(hours * 60)), unit: 'MIN' };
+  if (hours < 48) return { big: String(Math.floor(hours)), unit: 'HRS' };
+  return { big: String(Math.floor(hours / 24)), unit: 'DAYS' };
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import { OneSignal } from 'react-native-onesignal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import GlassPill from '@/components/slab/GlassPill';
 import { API_BASE_URL, COLORS } from '@/constants/theme';
 import { isPushOptedIn, requestPushPermission } from '@/lib/onesignal';
 
@@ -56,7 +57,13 @@ async function registerServer(dropId: string, playerId: string): Promise<boolean
   }
 }
 
-export default function DropRemindButton({ dropId }: { dropId: string }) {
+export default function DropRemindButton({
+  dropId,
+  glass = false,
+}: {
+  dropId: string;
+  glass?: boolean;
+}) {
   const [state, setState] = useState<State>('idle');
 
   useEffect(() => {
@@ -117,6 +124,31 @@ export default function DropRemindButton({ dropId }: { dropId: string }) {
       setState('unsupported');
     }
   };
+
+  if (glass) {
+    return (
+      <GlassPill
+        color={state === 'done' ? 'blue' : 'yellow'}
+        onPress={remind}
+        disabled={state === 'working' || state === 'done'}
+        accessibilityLabel={
+          state === 'done'
+            ? 'Reminder on'
+            : state === 'unsupported'
+              ? 'Enable push in Settings'
+              : 'Remind me'
+        }
+      >
+        {state === 'done'
+          ? '✓ Reminder on'
+          : state === 'unsupported'
+            ? 'Turn on push'
+            : state === 'working'
+              ? 'Saving...'
+              : 'Remind me'}
+      </GlassPill>
+    );
+  }
 
   if (state === 'done') {
     return (

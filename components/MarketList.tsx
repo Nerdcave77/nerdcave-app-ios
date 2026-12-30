@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -9,9 +8,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import * as WebBrowser from 'expo-web-browser';
 import { COLORS } from '@/constants/theme';
-import { useTheme } from '@/lib/theme';
 import {
   formatEventDate,
   getMarketNews,
@@ -38,6 +37,10 @@ import {
   toggleTrackedProject,
   type TrackedProject,
 } from '@/lib/tracking';
+import SlabRow from '@/components/slab/SlabRow';
+import GlassPill from '@/components/slab/GlassPill';
+import { marketArt } from '@/components/slab/art';
+import { SlabMotionProvider, useSlabMotion } from '@/components/slab/motion';
 
 interface TrackControl {
   tracking: boolean;
@@ -46,10 +49,14 @@ interface TrackControl {
 
 function MarketCard({
   item,
+  index,
+  listWidth,
   displayTitle,
   trackControl,
 }: {
   item: MarketNews;
+  index: number;
+  listWidth: number;
   displayTitle?: string;
   trackControl?: TrackControl;
 }) {
@@ -60,23 +67,39 @@ function MarketCard({
   const isTrend = item.type === 'market-news';
   const changeDown = !!item.change && item.change.trim().startsWith('-');
 
+  // The label has room for a short figure; the full text is beside the slab.
+  const percent = item.change?.match(/[+-]?\d[\d.,]*%/)?.[0];
+  const hasPrice = !isTrend && item.price !== 'n/a';
+  const plate = !hasPrice
+    ? marketTabLabel(item)
+    : item.price === 'Unconfirmed'
+      ? 'Price unconfirmed'
+      : item.price;
+
   return (
-    <View style={styles.card}>
-      <View style={styles.cardTop}>
-        <Text style={styles.badge}>
-          {marketTabLabel(item)} · {MARKET_TYPE_LABELS[item.type]}
-        </Text>
-        <Text style={styles.date}>{formatEventDate(item.eventDate)}</Text>
-      </View>
+    <SlabRow
+      listWidth={listWidth}
+      index={index}
+      band="MARKET"
+      line1={MARKET_TYPE_LABELS[item.type]}
+      big={percent}
+      art={marketArt(item)}
+      title={plate}
+      titleSize={plate.length <= 9 ? 22 : plate.length <= 18 ? 15 : 12}
+      meta={hasPrice ? marketTabLabel(item) : undefined}
+      onPress={item.url ? openSource : undefined}
+      accessibilityRole="link"
+      accessibilityLabel={`${marketTabLabel(item)}, ${MARKET_TYPE_LABELS[item.type]}: ${item.headline}. ${hasPrice ? plate : ''}`}
+    >
+      <Text style={styles.date}>{formatEventDate(item.eventDate)}</Text>
       <Text style={styles.headline}>{displayTitle ?? item.headline}</Text>
-      {!isTrend && item.price !== 'n/a' &&
-        (item.price !== 'Unconfirmed' ? (
-          <Text style={styles.price}>{item.price}</Text>
-        ) : (
-          <Text style={styles.priceUnconfirmed}>Price unconfirmed</Text>
-        ))}
       {!!item.change && (
-        <Text style={[styles.change, changeDown ? styles.changeDown : styles.changeUp]}>
+        <Text
+          style={[
+            styles.change,
+            changeDown ? styles.changeDown : styles.changeUp,
+          ]}
+        >
           {changeDown ? '▼ ' : '▲ '}
           {item.change}
         </Text>
@@ -122,7 +145,7 @@ function MarketCard({
           </Pressable>
         )}
       </View>
-    </View>
+    </SlabRow>
   );
 }
 
@@ -156,7 +179,8 @@ interface TrackingDisplay {
 // toggle and the full Tracking view lives in the Market tab. The tab
 // about card starts closed in compact mode to keep the pane scannable.
 export default function MarketList({ compact = false }: { compact?: boolean }) {
-  const { colors } = useTheme();
+  const { motion, onScroll } = useSlabMotion();
+  const [width, setWidth] = useState(0);
   const [items, setItems] = useState<MarketNews[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -167,7 +191,7 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
   const [tab, setTab] = useState<MarketTabKey>('all');
   const [aboutOpen, setAboutOpen] = useState(!compact);
   const [tracked, setTracked] = useState<TrackedProject[]>(() =>
-    getTrackedProjects(),
+    getTrackedProjects()
   );
 
   const load = useCallback(async () => {
@@ -197,7 +221,7 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
 
   const keyIsTracked = useCallback(
     (k: string) => tracked.some((t) => projectKeysMatch(t.key, k)),
-    [tracked],
+    [tracked]
   );
 
   // Web parity: Track is offered on every market card, so the staples in
@@ -209,7 +233,7 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
         void toggleTrackedProject(item);
       },
     }),
-    [keyIsTracked],
+    [keyIsTracked]
   );
 
   const tabCounts = useMemo(() => {
@@ -247,7 +271,7 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
         if (tab === 'all') return true;
         return marketTabForItem(item) === tab;
       }),
-    [items, q, tab],
+    [items, q, tab]
   );
 
   // Tracking display, web parity: each snapshot is refreshed by the newest
@@ -257,7 +281,8 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
     const display = tracked.map((t) => {
       let newest: MarketNews | null = null;
       for (const item of items) {
-        if (!projectKeysMatch(projectKeyFromHeadline(item.headline), t.key)) continue;
+        if (!projectKeysMatch(projectKeyFromHeadline(item.headline), t.key))
+          continue;
         if (
           !newest ||
           new Date(item.publishedAt).getTime() >
@@ -277,7 +302,7 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
     display.sort(
       (a, b) =>
         new Date(b.item.publishedAt).getTime() -
-        new Date(a.item.publishedAt).getTime(),
+        new Date(a.item.publishedAt).getTime()
     );
     return display;
   }, [tracked, items]);
@@ -290,10 +315,10 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
             ({ tracked: t, item }) =>
               t.name.toLowerCase().includes(tq) ||
               item.headline.toLowerCase().includes(tq) ||
-              item.summary.toLowerCase().includes(tq),
+              item.summary.toLowerCase().includes(tq)
           )
         : trackingDisplay,
-    [trackingDisplay, tq],
+    [trackingDisplay, tq]
   );
 
   if (loading && !refreshing) {
@@ -311,8 +336,8 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
     <View style={compact ? undefined : styles.header}>
       {!compact && (
         <>
-          <Text style={[styles.heading, { color: colors.ink }]}>Market</Text>
-          <Text style={[styles.subheading, { color: colors.ink }]}>
+          <Text style={[styles.heading, styles.wall]}>Market</Text>
+          <Text style={[styles.subheading, styles.wall]}>
             {showTracking
               ? 'Projects you are tracking'
               : 'Big sales, new-comics sell-through, card and digital movers, market trends'}
@@ -320,33 +345,20 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
         </>
       )}
       {!!error && (
-        <Text style={[styles.error, { color: colors.errorOnBackground }]}>
-          {error}
-        </Text>
+        <Text style={[styles.error, styles.errorOnWall]}>{error}</Text>
       )}
       {!compact && (
         <View style={styles.pills}>
           {SECTIONS.map((s) => (
-            <Pressable
+            <GlassPill
               key={s.key}
               onPress={() => setSection(s.key)}
-              style={[
-                styles.pill,
-                section === s.key ? styles.pillActive : styles.pillInactive,
-              ]}
+              color={section === s.key ? 'yellow' : 'blue'}
               accessibilityRole="button"
               accessibilityState={{ selected: section === s.key }}
             >
-              <Text
-                style={
-                  section === s.key
-                    ? styles.pillTextActive
-                    : styles.pillTextInactive
-                }
-              >
-                {s.label}
-              </Text>
-            </Pressable>
+              {s.label}
+            </GlassPill>
           ))}
         </View>
       )}
@@ -357,7 +369,7 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
             value={trackQuery}
             onChangeText={setTrackQuery}
             placeholder="Search tracked projects..."
-            placeholderTextColor="rgba(255,255,255,0.4)"
+            placeholderTextColor="rgba(255,255,255,0.6)"
             autoCapitalize="none"
             autoCorrect={false}
             clearButtonMode="while-editing"
@@ -370,44 +382,23 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
             value={query}
             onChangeText={setQuery}
             placeholder="Search projects or news..."
-            placeholderTextColor="rgba(255,255,255,0.4)"
+            placeholderTextColor="rgba(255,255,255,0.6)"
             autoCapitalize="none"
             autoCorrect={false}
             clearButtonMode="while-editing"
           />
           <View style={[styles.pills, styles.tabPills]}>
             {MARKET_TABS.map((t) => (
-              <Pressable
+              <GlassPill
                 key={t.key}
                 onPress={() => setTab(t.key)}
-                style={[
-                  styles.pill,
-                  tab === t.key ? styles.pillActive : styles.pillInactive,
-                ]}
+                color={tab === t.key ? 'yellow' : 'blue'}
                 accessibilityRole="button"
                 accessibilityState={{ selected: tab === t.key }}
                 accessibilityLabel={`${t.label} tab`}
               >
-                <Text
-                  style={
-                    tab === t.key
-                      ? styles.pillTextActive
-                      : styles.pillTextInactive
-                  }
-                >
-                  {t.label}
-                  {'  '}
-                  <Text
-                    style={
-                      tab === t.key
-                        ? styles.pillCountActive
-                        : styles.pillCountInactive
-                    }
-                  >
-                    {tabCounts.get(t.key) ?? 0}
-                  </Text>
-                </Text>
-              </Pressable>
+                {`${t.label}  ${tabCounts.get(t.key) ?? 0}`}
+              </GlassPill>
             ))}
           </View>
           <View style={styles.aboutCard}>
@@ -439,19 +430,81 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
 
   if (showTracking) {
     return (
-      <FlatList
-        data={shownTracking}
-        keyExtractor={(d) => d.tracked.key}
-        renderItem={({ item: d }) => (
+      <SlabMotionProvider motion={motion}>
+        <Animated.FlatList
+          data={shownTracking}
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width - 32)}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          initialNumToRender={4}
+          windowSize={5}
+          keyExtractor={(d) => d.tracked.key}
+          renderItem={({ item: d, index }) => (
+            <MarketCard
+              index={index}
+              listWidth={width}
+              item={d.item}
+              displayTitle={d.tracked.name}
+              trackControl={{
+                tracking: keyIsTracked(d.tracked.key),
+                onToggle: () => {
+                  void toggleTrackedProject(d.item);
+                },
+              }}
+            />
+          )}
+          contentContainerStyle={styles.list}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={COLORS.yellow}
+            />
+          }
+          ListHeaderComponent={header}
+          ListEmptyComponent={
+            tracked.length === 0 ? (
+              <View style={styles.card}>
+                <Text style={styles.headline}>
+                  You are not tracking any projects yet
+                </Text>
+                <Text style={styles.summary}>
+                  Tap Track on any market card and the project will live here,
+                  with its latest numbers every time the market scan updates.
+                </Text>
+                <Pressable onPress={() => setSection('news')} hitSlop={8}>
+                  <Text style={[styles.source, styles.browseLink]}>
+                    Browse the Market
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Text style={[styles.emptyText, styles.wall]}>
+                {`No tracked projects match "${trackQuery.trim()}".`}
+              </Text>
+            )
+          }
+        />
+      </SlabMotionProvider>
+    );
+  }
+
+  return (
+    <SlabMotionProvider motion={motion}>
+      <Animated.FlatList
+        data={visibleNews}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width - 32)}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        initialNumToRender={4}
+        windowSize={5}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item, index }) => (
           <MarketCard
-            item={d.item}
-            displayTitle={d.tracked.name}
-            trackControl={{
-              tracking: keyIsTracked(d.tracked.key),
-              onToggle: () => {
-                void toggleTrackedProject(d.item);
-              },
-            }}
+            item={item}
+            index={index}
+            listWidth={width}
+            trackControl={trackControlFor(item)}
           />
         )}
         contentContainerStyle={styles.list}
@@ -464,68 +517,34 @@ export default function MarketList({ compact = false }: { compact?: boolean }) {
         }
         ListHeaderComponent={header}
         ListEmptyComponent={
-          tracked.length === 0 ? (
-            <View style={styles.card}>
-              <Text style={styles.headline}>
-                You are not tracking any projects yet
-              </Text>
-              <Text style={styles.summary}>
-                Tap Track on any market card and the project will live here,
-                with its latest numbers every time the market scan updates.
-              </Text>
-              <Pressable onPress={() => setSection('news')} hitSlop={8}>
-                <Text style={[styles.source, styles.browseLink]}>
-                  Browse the Market
+          !error ? (
+            items.length === 0 ? (
+              <View style={styles.card}>
+                <Text style={styles.headline}>No market news yet</Text>
+                <Text style={styles.summary}>
+                  This morning&rsquo;s scan hasn&rsquo;t posted yet. Pull down
+                  to check again in a bit.
                 </Text>
-              </Pressable>
-            </View>
-          ) : (
-            <Text style={[styles.emptyText, { color: colors.ink }]}>
-              {`No tracked projects match "${trackQuery.trim()}".`}
-            </Text>
-          )
+              </View>
+            ) : (
+              <Text style={[styles.emptyText, styles.wall]}>
+                {q ? `No results for "${query.trim()}".` : EMPTY_MESSAGES[tab]}
+              </Text>
+            )
+          ) : undefined
         }
       />
-    );
-  }
-
-  return (
-    <FlatList
-      data={visibleNews}
-      keyExtractor={(item) => item.id}
-      renderItem={({ item }) => (
-        <MarketCard item={item} trackControl={trackControlFor(item)} />
-      )}
-      contentContainerStyle={styles.list}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={COLORS.yellow}
-        />
-      }
-      ListHeaderComponent={header}
-      ListEmptyComponent={
-        !error ? (
-          items.length === 0 ? (
-            <View style={styles.card}>
-              <Text style={styles.headline}>No market news yet</Text>
-              <Text style={styles.summary}>
-                This morning&rsquo;s scan hasn&rsquo;t posted yet. Pull down to check again in a bit.
-              </Text>
-            </View>
-          ) : (
-            <Text style={[styles.emptyText, { color: colors.ink }]}>
-              {q ? `No results for "${query.trim()}".` : EMPTY_MESSAGES[tab]}
-            </Text>
-          )
-        ) : undefined
-      }
-    />
+    </SlabMotionProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  wall: {
+    color: COLORS.white,
+  },
+  errorOnWall: {
+    color: '#fca5a5',
+  },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -556,13 +575,16 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   search: {
-    backgroundColor: COLORS.card,
-    borderRadius: 12,
+    backgroundColor: 'rgba(2,13,36,0.6)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 15,
     color: COLORS.white,
     marginTop: 12,
+    marginBottom: 12,
   },
   pills: {
     flexDirection: 'row',
@@ -570,39 +592,8 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 12,
   },
-  pill: {
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-  },
-  pillActive: {
-    backgroundColor: COLORS.yellow,
-  },
-  pillInactive: {
-    backgroundColor: COLORS.card,
-  },
-  pillTextActive: {
-    color: COLORS.cardDeep,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  pillTextInactive: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 14,
-    fontWeight: '600',
-  },
   tabPills: {
     flexWrap: 'wrap',
-  },
-  pillCountActive: {
-    color: 'rgba(10,36,80,0.6)',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  pillCountInactive: {
-    color: 'rgba(255,255,255,0.4)',
-    fontSize: 14,
-    fontWeight: '600',
   },
   aboutCard: {
     backgroundColor: COLORS.card,
@@ -658,19 +649,6 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
   },
-  cardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  badge: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    color: COLORS.yellow,
-    textTransform: 'uppercase',
-  },
   date: {
     fontSize: 12,
     color: COLORS.muted,
@@ -680,18 +658,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     lineHeight: 23,
-  },
-  price: {
-    color: COLORS.yellow,
-    fontSize: 22,
-    fontWeight: '900',
-    marginTop: 6,
-  },
-  priceUnconfirmed: {
-    color: COLORS.muted,
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 6,
   },
   change: {
     fontSize: 16,
@@ -734,6 +700,8 @@ const styles = StyleSheet.create({
   },
   cardFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 10,

@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS } from '@/constants/theme';
-import { useTheme } from '@/lib/theme';
+import WallScreen from '@/components/slab/WallScreen';
 import FeedList from '@/components/FeedList';
 import MarketList from '@/components/MarketList';
 import DropsList from '@/components/DropsList';
@@ -22,14 +21,10 @@ export default function DuoHome({
 }: {
   initialRight?: DuoRightPane;
 }) {
-  const { colors } = useTheme();
   const [right, setRight] = useState<DuoRightPane>(initialRight);
 
   return (
-    <SafeAreaView
-      style={[styles.safe, { backgroundColor: colors.background }]}
-      edges={['top']}
-    >
+    <WallScreen>
       <View style={styles.row}>
         <View style={styles.leftPane}>
           <FeedList compact />
@@ -62,22 +57,14 @@ export default function DuoHome({
               </Pressable>
             ))}
           </View>
-          {right === 'market' ? (
-            <MarketList compact />
-          ) : (
-            <DropsList compact />
-          )}
+          {right === 'market' ? <MarketList compact /> : <DropsList compact />}
         </View>
       </View>
-    </SafeAreaView>
+    </WallScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
   row: {
     flex: 1,
     flexDirection: 'row',
