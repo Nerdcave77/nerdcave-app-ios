@@ -16,6 +16,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { ART, type SlabArt } from '@/components/slab/art';
+import { fitBox, fitLine, lineCount, lineWidth } from '@/components/slab/fit';
 import { useSlabMotionContext } from '@/components/slab/motion';
 
 // The case was 3D-rendered at 11 angles, -15 to 15 degrees in steps of 3.
@@ -152,6 +153,27 @@ function Slab({
 
   const px = (n: number) => n * s;
   const small = Math.max(9.5, px(11));
+  // Shrink text that would not fit, so nothing on the slab gets cut off.
+  const bigText = big ?? '';
+  const bigSize = px(bigText.length > 4 ? 17 : 22);
+  const bigWidth = bigText
+    ? lineWidth(bigText, bigSize) +
+      (unit ? lineWidth(` ${unit}`, small) : 0) +
+      4
+    : 0;
+  const lineSize = (text: string) => fitLine(text, px(140) - bigWidth, small);
+  const line1Size = line2 ? lineSize(line1) : small;
+  const line2Size = line2 ? lineSize(line2) : small;
+  // The plate text may scale up to 1.1 with the system text size.
+  const plateW = px(124) / 1.1;
+  const metaSize = meta ? fitLine(meta, plateW, small) : small;
+  const metaLines = meta ? Math.min(2, lineCount(meta, plateW, metaSize)) : 0;
+  const titlePx = fitBox(
+    title,
+    plateW,
+    (px(70) - px(3)) / 1.1 - metaLines * metaSize * 1.25,
+    px(titleSize),
+  );
   const showPhoto = !!imageUrl && !failed;
 
   return (
@@ -165,159 +187,168 @@ function Slab({
         style={styles.fill}
       >
         <Animated.View style={[styles.fill, floatStyle]}>
-          <Animated.View style={[styles.fill, cardStyle]}>
-            <Image
-              source={showPhoto ? { uri: imageUrl } : ART[art].image}
-              onError={showPhoto ? () => setFailed(true) : undefined}
-              resizeMode="cover"
-              style={{
-                position: 'absolute',
-                left: px(20),
-                top: px(77),
-                width: px(138),
-                height: px(120),
-                backgroundColor: ART[art].plate,
-              }}
-            />
-            <View
-              style={{
-                position: 'absolute',
-                left: px(20),
-                top: px(199),
-                width: px(138),
-                height: px(75),
-                backgroundColor: ART[art].plate,
-              }}
-            />
-          </Animated.View>
+          {/* iOS depth-sorts tilted siblings, so the half of a layer turned
+              away would vanish behind the case. A plain View around each layer
+              flattens its tilt and keeps the order: card, case, text. */}
+          <View collapsable={false} style={styles.fill}>
+            <Animated.View style={[styles.fill, cardStyle]}>
+              <Image
+                source={showPhoto ? { uri: imageUrl } : ART[art].image}
+                onError={showPhoto ? () => setFailed(true) : undefined}
+                resizeMode="cover"
+                style={{
+                  position: 'absolute',
+                  left: px(20),
+                  top: px(77),
+                  width: px(138),
+                  height: px(120),
+                  backgroundColor: ART[art].plate,
+                }}
+              />
+              <View
+                style={{
+                  position: 'absolute',
+                  left: px(20),
+                  top: px(199),
+                  width: px(138),
+                  height: px(75),
+                  backgroundColor: ART[art].plate,
+                }}
+              />
+            </Animated.View>
+          </View>
 
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.case,
-              {
-                left: px(89) - frameW / 2,
-                top: px(145) - frameH / 2,
-                width: frameW,
-                height: frameH,
-              },
-              caseStyle,
-            ]}
-          >
+          <View collapsable={false} pointerEvents="none" style={styles.fill}>
             <Animated.View
               style={[
-                styles.strip,
-                { width: frameW * CASES.length },
-                stripStyle,
-              ]}
-            >
-              {CASES.map((source, i) => (
-                <Image
-                  key={i}
-                  source={source}
-                  fadeDuration={0}
-                  style={{ width: frameW, height: frameH }}
-                />
-              ))}
-            </Animated.View>
-          </Animated.View>
-
-          <Animated.View pointerEvents="none" style={[styles.fill, cardStyle]}>
-            <Text
-              maxFontSizeMultiplier={1}
-              numberOfLines={1}
-              style={[
-                styles.band,
+                styles.case,
                 {
-                  right: px(20),
-                  top: px(13.5),
-                  fontSize: px(7.5),
-                  lineHeight: px(10),
+                  left: px(89) - frameW / 2,
+                  top: px(145) - frameH / 2,
+                  width: frameW,
+                  height: frameH,
                 },
+                caseStyle,
               ]}
             >
-              {band}
-            </Text>
-            <View
-              style={[
-                styles.label,
-                { left: px(19), right: px(19), top: px(27), height: px(34) },
-              ]}
-            >
-              <View style={styles.lines}>
-                <Text
-                  maxFontSizeMultiplier={1}
-                  numberOfLines={line2 ? 1 : 2}
-                  style={[
-                    styles.line,
-                    { fontSize: small, lineHeight: small * 1.25 },
-                  ]}
-                >
-                  {line1}
-                </Text>
-                {!!line2 && (
+              <Animated.View
+                style={[
+                  styles.strip,
+                  { width: frameW * CASES.length },
+                  stripStyle,
+                ]}
+              >
+                {CASES.map((source, i) => (
+                  <Image
+                    key={i}
+                    source={source}
+                    fadeDuration={0}
+                    style={{ width: frameW, height: frameH }}
+                  />
+                ))}
+              </Animated.View>
+            </Animated.View>
+          </View>
+
+          <View collapsable={false} pointerEvents="none" style={styles.fill}>
+            <Animated.View style={[styles.fill, cardStyle]}>
+              <Text
+                maxFontSizeMultiplier={1}
+                numberOfLines={1}
+                style={[
+                  styles.band,
+                  {
+                    right: px(20),
+                    top: px(13.5),
+                    fontSize: px(7.5),
+                    lineHeight: px(10),
+                  },
+                ]}
+              >
+                {band}
+              </Text>
+              <View
+                style={[
+                  styles.label,
+                  { left: px(19), right: px(19), top: px(27), height: px(34) },
+                ]}
+              >
+                <View style={styles.lines}>
+                  <Text
+                    maxFontSizeMultiplier={1}
+                    numberOfLines={line2 ? 1 : 2}
+                    style={[
+                      styles.line,
+                      { fontSize: line1Size, lineHeight: line1Size * 1.25 },
+                    ]}
+                  >
+                    {line1}
+                  </Text>
+                  {!!line2 && (
+                    <Text
+                      maxFontSizeMultiplier={1}
+                      numberOfLines={1}
+                      style={[
+                        styles.line,
+                        { fontSize: line2Size, lineHeight: line2Size * 1.25 },
+                      ]}
+                    >
+                      {line2}
+                    </Text>
+                  )}
+                </View>
+                {!!big && (
                   <Text
                     maxFontSizeMultiplier={1}
                     numberOfLines={1}
-                    style={[
-                      styles.line,
-                      { fontSize: small, lineHeight: small * 1.25 },
-                    ]}
+                    style={[styles.big, { fontSize: bigSize }]}
                   >
-                    {line2}
+                    {big}
+                    {!!unit && (
+                      <Text style={{ fontSize: small, letterSpacing: 0 }}>
+                        {' '}
+                        {unit}
+                      </Text>
+                    )}
                   </Text>
                 )}
               </View>
-              {!!big && (
-                <Text
-                  maxFontSizeMultiplier={1}
-                  numberOfLines={1}
-                  style={[
-                    styles.big,
-                    { fontSize: px(big.length > 4 ? 17 : 22) },
-                  ]}
-                >
-                  {big}
-                  {!!unit && (
-                    <Text style={{ fontSize: small, letterSpacing: 0 }}>
-                      {' '}
-                      {unit}
-                    </Text>
-                  )}
-                </Text>
-              )}
-            </View>
-            <View
-              style={[
-                styles.plate,
-                { left: px(27), right: px(27), top: px(202), height: px(70) },
-              ]}
-            >
-              <Text
-                maxFontSizeMultiplier={1.1}
-                numberOfLines={2}
+              <View
                 style={[
-                  styles.title,
-                  { fontSize: px(titleSize), lineHeight: px(titleSize) * 1.2 },
+                  styles.plate,
+                  { left: px(27), right: px(27), top: px(202), height: px(70) },
                 ]}
               >
-                {title}
-              </Text>
-              {!!meta && (
                 <Text
                   maxFontSizeMultiplier={1.1}
-                  numberOfLines={1}
+                  numberOfLines={5}
                   style={[
-                    styles.meta,
-                    { fontSize: small, marginTop: px(3) },
-                    !!metaColor && { color: metaColor },
+                    styles.title,
+                    { fontSize: titlePx, lineHeight: titlePx * 1.2 },
                   ]}
                 >
-                  {meta}
+                  {title}
                 </Text>
-              )}
-            </View>
-          </Animated.View>
+                {!!meta && (
+                  <Text
+                    maxFontSizeMultiplier={1.1}
+                    numberOfLines={2}
+                    style={[
+                      styles.meta,
+                      {
+                        fontSize: metaSize,
+                        lineHeight: metaSize * 1.25,
+                        marginTop: px(3),
+                      },
+                      !!metaColor && { color: metaColor },
+                    ]}
+                  >
+                    {meta}
+                  </Text>
+                )}
+              </View>
+            </Animated.View>
+          </View>
         </Animated.View>
       </Pressable>
     </View>
@@ -340,7 +371,12 @@ const styles = StyleSheet.create({
   },
   lines: { flexShrink: 1 },
   line: { color: '#0a1c40', fontWeight: '700' },
-  big: { flexShrink: 0, color: '#0a1c40', fontWeight: '800', letterSpacing: -0.5 },
+  big: {
+    flexShrink: 0,
+    color: '#0a1c40',
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
   plate: { position: 'absolute', justifyContent: 'center' },
   title: { color: '#ffffff', fontWeight: '700' },
   meta: { color: '#dbe4f8', fontWeight: '600' },

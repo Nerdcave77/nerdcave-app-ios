@@ -138,7 +138,7 @@ function DropRow({
       <View style={styles.leadBody}>
         <Text
           style={lead ? styles.leadTitle : styles.rowTitle}
-          numberOfLines={3}
+          numberOfLines={6}
         >
           {lead ? (isNext ? 'Next drop' : 'Top result') : drop.name}
         </Text>

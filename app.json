@@ -24,7 +24,7 @@
     "icon": "./assets/images/icon.png",
     "ios": {
       "appleTeamId": "QU5UG44CKF",
-      "buildNumber": "38",
+      "buildNumber": "39",
       "bundleIdentifier": "io.nerdcave77.reader",
       "supportsTablet": true,
       "infoPlist": {
