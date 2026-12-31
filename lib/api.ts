@@ -124,6 +124,8 @@ export interface MarketNews {
   sales?: string; // total sold/transactions as reported (performance items)
   change?: string; // e.g. "+18% (30 days)"
   signal?: string; // e.g. "2nd Printing", "Heating Up"
+  /** Picture of the item. Category art shows when the feed sends none. */
+  imageUrl?: string;
   publishedAt: string; // ISO
 }
 

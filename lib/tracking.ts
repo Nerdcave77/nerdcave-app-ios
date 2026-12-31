@@ -25,6 +25,8 @@ export interface TrackedProject {
   sales: string | null;
   summary: string;
   url: string | null;
+  /** Missing on snapshots saved before pictures were added */
+  imageUrl?: string | null;
   eventDate: string;
   publishedAt: string;
   /** ISO timestamp of when the reader tapped Track */
@@ -72,6 +74,7 @@ export function snapshotFromItem(item: MarketNews): TrackedProject {
     sales: item.sales ?? null,
     summary: item.summary,
     url: item.url ?? null,
+    imageUrl: item.imageUrl ?? null,
     eventDate: item.eventDate,
     publishedAt: item.publishedAt,
     trackedAt: new Date().toISOString(),
@@ -89,6 +92,7 @@ export function itemFromSnapshot(t: TrackedProject): MarketNews {
     eventDate: t.eventDate,
     summary: t.summary,
     url: t.url ?? undefined,
+    imageUrl: t.imageUrl ?? undefined,
     sales: t.sales ?? undefined,
     change: t.change ?? undefined,
     publishedAt: t.publishedAt,

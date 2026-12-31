@@ -84,6 +84,7 @@ function MarketCard({
       line1={MARKET_TYPE_LABELS[item.type]}
       big={percent}
       art={marketArt(item)}
+      imageUrl={item.imageUrl}
       title={plate}
       titleSize={plate.length <= 9 ? 22 : plate.length <= 18 ? 15 : 12}
       meta={hasPrice ? marketTabLabel(item) : undefined}
