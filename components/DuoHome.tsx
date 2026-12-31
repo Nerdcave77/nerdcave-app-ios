@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { COLORS } from '@/constants/theme';
 import WallScreen from '@/components/slab/WallScreen';
 import FeedList from '@/components/FeedList';
@@ -22,15 +28,18 @@ export default function DuoHome({
   initialRight?: DuoRightPane;
 }) {
   const [right, setRight] = useState<DuoRightPane>(initialRight);
+  // Folded Duo held sideways: split evenly so the right pane has room for a
+  // slab with its buttons beside it.
+  const even = useWindowDimensions().width < 760;
 
   return (
     <WallScreen>
       <View style={styles.row}>
-        <View style={styles.leftPane}>
+        <View style={[styles.leftPane, even && styles.evenPane]}>
           <FeedList compact />
         </View>
         <View style={styles.divider} />
-        <View style={styles.rightPane}>
+        <View style={[styles.rightPane, even && styles.evenPane]}>
           <View style={styles.toggle}>
             {OPTIONS.map((o) => (
               <Pressable
@@ -81,6 +90,7 @@ const styles = StyleSheet.create({
     flex: 42,
     minWidth: 0,
   },
+  evenPane: { flex: 50 },
   toggle: {
     flexDirection: 'row',
     gap: 8,

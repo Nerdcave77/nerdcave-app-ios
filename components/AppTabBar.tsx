@@ -1,4 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { BottomTabBar, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { COLORS } from '@/constants/theme';
 import { useTheme } from '@/lib/theme';
@@ -12,10 +18,15 @@ import { useShowsSideRail } from '@/hooks/useIsWide';
 export default function AppTabBar(props: BottomTabBarProps) {
   const { colors } = useTheme();
   const rail = useShowsSideRail();
+  const { height } = useWindowDimensions();
 
   if (!rail) {
     return <BottomTabBar {...props} />;
   }
+
+  // Short screens (Duo sideways) get tighter buttons so the first one still
+  // clears the status bar.
+  const buttonPadding = height < 560 ? 7 : 12;
 
   const { state, descriptors, insets, emitter, navigateToTab } = props;
 
@@ -27,7 +38,7 @@ export default function AppTabBar(props: BottomTabBarProps) {
         {
           backgroundColor: colors.cardDeep,
           paddingTop: Math.max(insets.top, 12),
-          paddingBottom: Math.max(insets.bottom, 12),
+          paddingBottom: Math.max(insets.bottom, 12) + 8,
         },
       ]}
     >
@@ -70,10 +81,15 @@ export default function AppTabBar(props: BottomTabBarProps) {
             accessibilityState={{ selected: focused }}
             accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
             testID={options.tabBarButtonTestID}
-            style={styles.button}
+            style={[styles.button, { paddingVertical: buttonPadding }]}
           >
             {options.tabBarIcon?.({ focused, color, size: 26 })}
-            <Text style={[styles.label, { color }]}>{label}</Text>
+            <Text
+              maxFontSizeMultiplier={1.2}
+              style={[styles.label, { color }]}
+            >
+              {label}
+            </Text>
           </Pressable>
         );
       })}
@@ -87,12 +103,13 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cardDeep,
     borderLeftWidth: 1,
     borderLeftColor: 'rgba(255,255,255,0.12)',
-    justifyContent: 'center',
+    // Buttons sit at the bottom: the Duo's wifi and battery icons are drawn
+    // over the top of the rail and covered News Feed when it was centered.
+    justifyContent: 'flex-end',
   },
   button: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
     gap: 3,
   },
   label: {

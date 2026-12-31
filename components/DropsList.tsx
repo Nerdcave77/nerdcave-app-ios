@@ -35,7 +35,9 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'comics', label: 'Comics' },
 ];
 
-const GAP = 14;
+const ROW_GAP = 18;
+// Widest button ("✓ Reminder on").
+const BUTTON_SPACE = 144;
 
 const STATUS: Record<Drop['status'], { label: string; color: string }> = {
   confirmed: { label: 'Confirmed', color: '#5df0a0' },
@@ -104,28 +106,41 @@ function DropSlab({
   );
 }
 
-// First drop in the list: a bigger slab with its actions beside it.
-function LeadDrop({
+// Slab on the left, its details and buttons on the right. The first drop in
+// the list gets a bigger slab.
+function DropRow({
   drop,
+  index,
   listWidth,
   isNext,
 }: {
   drop: Drop;
+  index: number;
   listWidth: number;
   isNext: boolean;
 }) {
   const destination = dropDestination(drop);
   const status = STATUS[drop.status];
+  const lead = index === 0;
+  // Narrow panes shrink the slab so the button labels stay on one line.
+  const slabWidth = Math.min(
+    lead ? 230 : 190,
+    listWidth * (lead ? 0.5 : 0.45),
+    listWidth - ROW_GAP - BUTTON_SPACE
+  );
   return (
-    <View style={styles.lead}>
+    <View style={styles.row}>
       <DropSlab
         drop={drop}
-        index={0}
-        width={Math.round(Math.min(230, listWidth * 0.55))}
+        index={index}
+        width={Math.round(slabWidth)}
       />
       <View style={styles.leadBody}>
-        <Text style={styles.leadTitle}>
-          {isNext ? 'Next drop' : 'Top result'}
+        <Text
+          style={lead ? styles.leadTitle : styles.rowTitle}
+          numberOfLines={3}
+        >
+          {lead ? (isNext ? 'Next drop' : 'Top result') : drop.name}
         </Text>
         <Text style={styles.leadText}>
           {timeUntil(drop.date, drop.status) || 'Date TBA'}
@@ -210,16 +225,6 @@ export default function DropsList({ compact = false }: { compact?: boolean }) {
     (d) => matchesQuery(d) && (filter === 'all' || d.type === filter)
   );
 
-  const columns = Math.max(2, Math.floor((width + GAP) / (178 + GAP)));
-  const slabWidth = Math.floor((width - GAP * (columns - 1)) / columns);
-  const rows: Drop[][] = [];
-  if (width > 0) {
-    if (visible.length > 0) rows.push([visible[0]]);
-    for (let i = 1; i < visible.length; i += columns) {
-      rows.push(visible.slice(i, i + columns));
-    }
-  }
-
   if (loading && !refreshing) {
     return (
       <View style={styles.center}>
@@ -231,37 +236,25 @@ export default function DropsList({ compact = false }: { compact?: boolean }) {
   return (
     <SlabMotionProvider motion={motion}>
       <Animated.FlatList
-        data={rows}
+        data={width > 0 ? visible : []}
         onLayout={(e) => setWidth(e.nativeEvent.layout.width - 32)}
         onScroll={onScroll}
         scrollEventThrottle={16}
         initialNumToRender={3}
         windowSize={5}
-        keyExtractor={(row) => row[0].id}
-        renderItem={({ item: row, index }) =>
-          index === 0 ? (
-            <LeadDrop
-              drop={row[0]}
-              listWidth={width}
-              isNext={
-                !q &&
-                !isTbaDrop(row[0]) &&
-                new Date(row[0].date).getTime() > Date.now()
-              }
-            />
-          ) : (
-            <View style={styles.row}>
-              {row.map((drop, i) => (
-                <DropSlab
-                  key={drop.id}
-                  drop={drop}
-                  index={1 + (index - 1) * columns + i}
-                  width={slabWidth}
-                />
-              ))}
-            </View>
-          )
-        }
+        keyExtractor={(drop) => drop.id}
+        renderItem={({ item: drop, index }) => (
+          <DropRow
+            drop={drop}
+            index={index}
+            listWidth={width}
+            isNext={
+              !q &&
+              !isTbaDrop(drop) &&
+              new Date(drop.date).getTime() > Date.now()
+            }
+          />
+        )}
         contentContainerStyle={styles.list}
         refreshControl={
           <RefreshControl
@@ -336,10 +329,10 @@ const styles = StyleSheet.create({
   wall: {
     color: COLORS.white,
   },
-  lead: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 18,
+    gap: ROW_GAP,
     marginTop: 8,
     marginBottom: 30,
   },
@@ -350,10 +343,15 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     marginBottom: 8,
   },
+  rowTitle: {
+    color: COLORS.white,
+    fontSize: 16,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
   leadText: { color: '#d5e0f7', fontSize: 14, lineHeight: 20 },
   leadStatus: { fontSize: 14, fontWeight: '700', marginTop: 4 },
   leadActions: { marginTop: 16, gap: 12, alignItems: 'flex-start' },
-  row: { flexDirection: 'row', gap: GAP, marginBottom: 30 },
   center: {
     flex: 1,
     alignItems: 'center',
